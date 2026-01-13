@@ -1,176 +1,244 @@
-import { parseArgs } from 'https://deno.land/std@0.217.0/cli/parse_args.ts';
-import { dirname, fromFileUrl, join, normalize } from 'https://deno.land/std@0.217.0/path/mod.ts';
-import { open } from 'https://deno.land/x/open@v0.0.6/index.ts';
-import { readChunks } from './read.ts';
-import log from './log.ts';
-import { render } from './markdownit.ts';
+import { dirname, join, normalize } from 'path';
+import { fileURLToPath } from 'url';
+import { createServer, type IncomingMessage, type ServerResponse } from 'http';
+import { WebSocketServer, type WebSocket } from 'ws';
+import { spawn } from 'child_process';
+import { createReadStream, existsSync } from 'fs';
+import open from 'open';
+import { readChunks } from './read.js';
+import log from './log.js';
+import { render } from './markdownit.js';
 
-const __args = parseArgs(Deno.args);
-const __dirname = dirname(new URL(import.meta.url).pathname);
+// Parse command line arguments
+function parseArgs(args: string[]): Record<string, string | boolean> {
+  const result: Record<string, string | boolean> = {};
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg.startsWith('--')) {
+      const eqIndex = arg.indexOf('=');
+      if (eqIndex !== -1) {
+        result[arg.substring(2, eqIndex)] = arg.substring(eqIndex + 1);
+      } else if (args[i + 1] && !args[i + 1].startsWith('--')) {
+        result[arg.substring(2)] = args[i + 1];
+        i++;
+      } else {
+        result[arg.substring(2)] = true;
+      }
+    }
+  }
+  return result;
+}
 
-const DENO_ENV = Deno.env.get('DENO_ENV');
+const __args = parseArgs(process.argv.slice(2));
+const __dirname = dirname(fileURLToPath(import.meta.url));
+
+const NODE_ENV = process.env.NODE_ENV;
 
 const logger = log.setupLogger();
-const version = Deno.version;
+const version = process.version;
 
-logger.info(`DENO_ENV: ${DENO_ENV}`, ...Deno.args);
-logger.info(`deno: ${version.deno} v8: ${version.v8} typescript: ${version.typescript}`);
+logger.info(`NODE_ENV: ${NODE_ENV}`, ...process.argv.slice(2));
+logger.info(`bun/node: ${version}`);
 
+/**
+ * Handle IPC communication with Neovim via WebSocket.
+ */
 async function init(socket: WebSocket) {
-  if (DENO_ENV === 'development') {
-    return void (await import(join(__dirname, 'ipc_dev.ts'))).default(socket);
+  if (NODE_ENV === 'development') {
+    const devModule = await import('./ipc_dev.js');
+    return devModule.default(socket);
   }
 
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
-
-  const generator = readChunks(Deno.stdin);
+  const generator = readChunks();
 
   try {
     for await (const chunk of generator) {
-      const action = decoder.decode(chunk.buffer);
+      const action = decoder.decode(chunk);
 
       switch (action) {
         case 'show': {
           const content = decoder.decode((await generator.next()).value!);
-
-          socket.send(encoder.encode(JSON.stringify({
-            action: 'show',
-            html: render(content),
-            lcount: (content.match(/(?:\r?\n)/g) || []).length + 1,
-          })));
-
+          socket.send(
+            encoder.encode(
+              JSON.stringify({
+                action: 'show',
+                html: render(content),
+                lcount: (content.match(/(?:\r?\n)/g) || []).length + 1,
+              }),
+            ),
+          );
           break;
         }
         case 'scroll': {
-          socket.send(encoder.encode(JSON.stringify({
-            action,
-            line: decoder.decode((await generator.next()).value!),
-          })));
+          socket.send(
+            encoder.encode(
+              JSON.stringify({
+                action,
+                line: decoder.decode((await generator.next()).value!),
+              }),
+            ),
+          );
           break;
         }
         case 'base': {
-          socket.send(encoder.encode(JSON.stringify({
-            action,
-            base: normalize(decoder.decode((await generator.next()).value!) + '/'),
-          })));
+          socket.send(
+            encoder.encode(
+              JSON.stringify({
+                action,
+                base: normalize(decoder.decode((await generator.next()).value!) + '/'),
+              }),
+            ),
+          );
           break;
         }
-        default: {
+        default:
           break;
-        }
       }
     }
-  } catch (e) {
-    if (e.name !== 'InvalidStateError') throw e;
+  } catch (e: any) {
+    if (e.name !== 'InvalidStateError' && e.message !== 'EOF') {
+      throw e;
+    }
   }
 }
 
+/**
+ * Serve static files from public directory.
+ */
+function serveFile(url: string, res: ServerResponse): void {
+  const pathname = new URL(url, 'http://localhost').pathname;
+  const path = pathname.replace(/^\/+/, '') || 'index.html';
+  const publicDir = join(__dirname, '..', '..', 'public');
+  const filePath = join(publicDir, path);
+
+  if (existsSync(filePath)) {
+    const stream = createReadStream(filePath);
+    
+    // Set content type based on extension
+    const ext = path.split('.').pop();
+    const contentTypes: Record<string, string> = {
+      'html': 'text/html',
+      'css': 'text/css',
+      'js': 'application/javascript',
+      'json': 'application/json',
+      'woff2': 'font/woff2',
+    };
+    
+    res.setHeader('Content-Type', contentTypes[ext || ''] || 'application/octet-stream');
+    res.writeHead(200);
+    stream.pipe(res);
+  } else {
+    res.writeHead(404);
+    res.end('Not Found');
+  }
+}
+
+// Main entry point
 (() => {
-  const app = __args['app'] ? JSON.parse(__args['app']) : 'webview';
+  const appOption = __args['app'];
+  const app = typeof appOption === 'string' ? appOption : 'webview';
+
+  // Create HTTP server and WebSocket server
+  const server = createServer();
+  const wss = new WebSocketServer({ server });
 
   if (app === 'webview') {
-    const onListen: Deno.ServeOptions['onListen'] = ({ hostname, port }) => {
-      const serverUrl = `${hostname.replace('0.0.0.0', 'localhost')}:${port}`;
-      logger.info(`listening on ${serverUrl}`);
-      const webview = new Deno.Command('deno', {
-        cwd: dirname(fromFileUrl(Deno.mainModule)),
-        args: [
-          'run',
-          '--quiet',
-          '--allow-read',
-          '--allow-write',
-          '--allow-env',
-          '--allow-net',
-          '--allow-ffi',
-          '--unstable',
-          '--no-check',
-          'webview.js',
-          `--url=${new URL('index.html', Deno.mainModule).href}`,
-          `--theme=${__args['theme']}`,
-          `--serverUrl=${serverUrl}`,
-        ],
-        stdin: 'null',
-      });
+    // Webview mode - spawn native webview
+    server.on('request', (req: IncomingMessage, res: ServerResponse) => {
+      serveFile(req.url || '/', res);
+    });
 
-      webview.output().then((status) => {
-        logger.info(`webview closed, code: ${status.code}`);
-        Deno.exit();
-      });
-    };
+    server.listen(0, () => {
+      const address = server.address();
+      if (address && typeof address === 'object') {
+        const serverUrl = `localhost:${address.port}`;
+        logger.info(`listening on ${serverUrl}`);
 
-    Deno.serve({ port: 0, onListen }, (request) => {
-      const { socket, response } = Deno.upgradeWebSocket(request);
+        // Spawn webview process using bun
+        const publicDir = join(__dirname, '..', '..', 'public');
+        const webviewScript = join(publicDir, 'webview.bundle.js');
 
-      socket.onopen = () => {
-        init(socket);
-      };
+        const webview = spawn(
+          'bun',
+          [
+            'run',
+            webviewScript,
+            `--url=http://${serverUrl}/index.html`,
+            `--theme=${__args['theme'] || 'dark'}`,
+            `--serverUrl=${serverUrl}`,
+          ],
+          {
+            cwd: publicDir,
+            stdio: 'inherit',
+          },
+        );
 
-      return response;
+        webview.on('close', (code) => {
+          logger.info(`webview closed, code: ${code}`);
+          process.exit(0);
+        });
+
+        webview.on('error', (err) => {
+          logger.error(`webview error: ${err.message}`);
+          process.exit(1);
+        });
+      }
+    });
+
+    wss.on('connection', (socket) => {
+      init(socket);
     });
 
     return;
   }
 
-  async function findFile(url: string) {
-    const path = new URL(url).pathname.replace(/^\//, '') || 'index.html';
+  // Browser mode - open in system browser
+  server.on('request', (req: IncomingMessage, res: ServerResponse) => {
+    serveFile(req.url || '/', res);
+  });
 
-    for (const base of [Deno.mainModule, 'file:']) {
-      try {
-        return await Deno.open(new URL(path, base));
-      } catch (_) { /**/ }
-    }
-  }
+  let timeout: NodeJS.Timeout;
 
-  const onListen: Deno.ServeOptions['onListen'] = ({ hostname, port }) => {
-    const serverUrl = `${hostname.replace('0.0.0.0', 'localhost')}:${port}`;
-    logger.info(`listening on ${serverUrl}`);
-    const url = new URL(`http://${serverUrl}`);
-    const searchParams = new URLSearchParams({ theme: __args.theme });
-    url.search = searchParams.toString();
+  server.listen(0, () => {
+    const address = server.address();
+    if (address && typeof address === 'object') {
+      const serverUrl = `localhost:${address.port}`;
+      logger.info(`listening on ${serverUrl}`);
 
-    open(url.href, { app: app !== 'browser' && app })
-      .catch((e) => {
-        Deno.stderr.writeSync(new TextEncoder().encode(`${[app].flat().join(' ')}: ${e.message}`));
-        Deno.exit();
+      const url = new URL(`http://${serverUrl}`);
+      url.searchParams.set('theme', String(__args['theme'] || 'dark'));
+
+      // Open in browser
+      const openOptions = app !== 'browser' ? { app: { name: app as string } } : undefined;
+      open(url.href, openOptions).catch((e: Error) => {
+        process.stderr.write(`${app}: ${e.message}\n`);
+        process.exit(1);
       });
-  };
-
-  let timeout: number;
-
-  Deno.serve({ port: 0, onListen }, async (request) => {
-    const upgrade = request.headers.get('upgrade') || '';
-
-    if (upgrade.toLowerCase() != 'websocket') {
-      const file = await findFile(request.url);
-      return new Response(file?.readable || 'Not Found', { status: file ? 200 : 404 });
     }
+  });
 
+  wss.on('connection', (socket) => {
     clearTimeout(timeout);
+    init(socket);
 
-    const { socket, response } = Deno.upgradeWebSocket(request);
-
-    socket.onopen = () => {
-      init(socket);
-    };
-
-    socket.onclose = () => {
+    socket.on('close', () => {
       timeout = setTimeout(() => {
-        Deno.exit();
+        process.exit(0);
       }, 2000);
-    };
-
-    return response;
+    });
   });
 })();
 
+// Signal handlers for clean shutdown
 const win_signals = ['SIGINT', 'SIGBREAK'] as const;
 const unix_signals = ['SIGINT', 'SIGUSR2', 'SIGTERM', 'SIGPIPE', 'SIGHUP'] as const;
-const signals = Deno.build.os === 'windows' ? win_signals : unix_signals;
+const signals = process.platform === 'win32' ? win_signals : unix_signals;
 
 for (const signal of signals) {
-  Deno.addSignalListener(signal, () => {
+  process.on(signal, () => {
     logger.info('SIGNAL:', signal);
-    Deno.exit();
+    process.exit(0);
   });
 }

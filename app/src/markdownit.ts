@@ -1,45 +1,72 @@
-import { hashCode, uniqueIdGen } from './util.ts';
-import { parseArgs } from 'https://deno.land/std@0.217.0/cli/parse_args.ts';
-import { default as highlight } from 'https://cdn.skypack.dev/highlight.js@11.9.0';
-// @deno-types="https://esm.sh/v135/@types/markdown-it@13.0.7/index.d.ts";
-import MarkdownIt from 'https://esm.sh/markdown-it@14.0.0';
-import { full as MarkdownItEmoji } from 'https://esm.sh/markdown-it-emoji@3.0.0';
-import { default as MarkdownItFootnote } from 'https://esm.sh/markdown-it-footnote@4.0.0';
-import { default as MarkdownItTaskLists } from 'https://esm.sh/markdown-it-task-lists@2.1.1';
-import { default as MarkdownItTexmath } from 'https://esm.sh/markdown-it-texmath@1.0.0';
-import Katex from 'https://esm.sh/katex@0.16.9';
+import { hashCode, uniqueIdGen, escapeHtml } from './util.js';
+import highlight from 'highlight.js';
+import MarkdownIt from 'markdown-it';
+import { full as MarkdownItEmoji } from 'markdown-it-emoji';
+import MarkdownItFootnote from 'markdown-it-footnote';
+import MarkdownItTaskLists from 'markdown-it-task-lists';
+import MarkdownItTexmath from 'markdown-it-texmath';
+import { markdownItFancyListPlugin as MarkdownItFancyLists } from 'markdown-it-fancy-lists';
+import MarkdownItGitHubAlerts from 'markdown-it-github-alerts';
+import katex from 'katex';
+import yaml from 'js-yaml';
 
-const __args = parseArgs(Deno.args);
+// Parse command line arguments
+function parseArgs(args: string[]): Record<string, string | boolean> {
+  const result: Record<string, string | boolean> = {};
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg.startsWith('--')) {
+      const eqIndex = arg.indexOf('=');
+      if (eqIndex !== -1) {
+        result[arg.substring(2, eqIndex)] = arg.substring(eqIndex + 1);
+      } else if (args[i + 1] && !args[i + 1].startsWith('--')) {
+        result[arg.substring(2)] = args[i + 1];
+        i++;
+      } else {
+        result[arg.substring(2)] = true;
+      }
+    }
+  }
+  return result;
+}
+
+const __args = parseArgs(process.argv.slice(2));
 
 const md = new MarkdownIt('default', {
   html: true,
   typographer: true,
   linkify: true,
   langPrefix: 'language-',
-  highlight: __args['syntax'] && ((code, language) => {
-    if (language && highlight.getLanguage(language)) {
-      try {
-        return highlight.highlight(code, { language }).value;
-      } catch {
-        return code;
+  breaks: true, // Convert \n to <br> (from sazk07)
+  highlight:
+    __args['syntax'] &&
+    ((code: string, language: string) => {
+      if (language && highlight.getLanguage(language)) {
+        try {
+          return highlight.highlight(code, { language }).value;
+        } catch {
+          return code;
+        }
       }
-    }
-
-    return '';
-  }),
-}).use(MarkdownItEmoji)
+      return '';
+    }),
+})
+  .use(MarkdownItEmoji)
+  .use(MarkdownItFancyLists) // Enhanced list rendering (from sazk07)
   .use(MarkdownItFootnote)
   .use(MarkdownItTaskLists, { enabled: false, label: true })
   .use(MarkdownItTexmath, {
-    engine: Katex,
+    engine: katex,
     delimiters: ['gitlab', 'dollars'],
     katexOptions: {
       macros: { '\\R': '\\mathbb{R}' },
       strict: false,
       throwOnError: false,
     },
-  });
+  })
+  .use(MarkdownItGitHubAlerts); // GitHub-style alerts (from sazk07)
 
+// Custom link rendering - prevent navigation, handle anchor links
 md.renderer.rules.link_open = (tokens, idx, options) => {
   const token = tokens[idx];
   const href = token.attrGet('href');
@@ -53,13 +80,14 @@ md.renderer.rules.link_open = (tokens, idx, options) => {
   return md.renderer.renderToken(tokens, idx, options);
 };
 
+// Generate IDs for headings
 md.renderer.rules.heading_open = (tokens, idx, options) => {
   tokens[idx].attrSet(
     'id',
     tokens[idx + 1].content
       .trim()
       .split(' ')
-      .filter((a) => a)
+      .filter((a: string) => a)
       .join('-')
       .replace(/[^a-z0-9-]/gi, '')
       .toLowerCase(),
@@ -68,10 +96,11 @@ md.renderer.rules.heading_open = (tokens, idx, options) => {
   return md.renderer.renderToken(tokens, idx, options);
 };
 
+// Wrap math blocks with line info
 md.renderer.rules.math_block = (() => {
   const math_block = md.renderer.rules.math_block!;
 
-  return (tokens, idx, options, env, self) => {
+  return (tokens: any, idx: number, options: any, env: any, self: any) => {
     return `
       <div
         data-line-begin="${tokens[idx].attrGet('data-line-begin')}"
@@ -85,7 +114,7 @@ md.renderer.rules.math_block = (() => {
 md.renderer.rules.math_block_eqno = (() => {
   const math_block_eqno = md.renderer.rules.math_block_eqno!;
 
-  return (tokens, idx, options, env, self) => {
+  return (tokens: any, idx: number, options: any, env: any, self: any) => {
     return `
       <div
         data-line-begin="${tokens[idx].attrGet('data-line-begin')}"
@@ -96,14 +125,17 @@ md.renderer.rules.math_block_eqno = (() => {
   };
 })();
 
+// Handle code fences, including Mermaid diagrams
 md.renderer.rules.fence = (() => {
   const fence = md.renderer.rules.fence!;
-  const escapeHtml = md.utils.escapeHtml;
+  const mdEscapeHtml = md.utils.escapeHtml;
+  
+  // Updated regex to include 'graph' keyword (from sazk07)
   const regex = new RegExp(
-    /^(?<frontmatter>---[\s\S]+---)?\s*(?<content>(?<charttype>flowchart|sequenceDiagram|gantt|classDiagram|stateDiagram|pie|journey|C4Context|erDiagram|requirementDiagram|gitGraph)[\s\S]+)/,
+    /^(?<frontmatter>---[\s\S]+---)?\s*(?<content>(?<charttype>flowchart|sequenceDiagram|gantt|classDiagram|stateDiagram|pie|journey|C4Context|erDiagram|requirementDiagram|gitGraph|graph)[\s\S]+)/,
   );
 
-  return (tokens, idx, options, env, self) => {
+  return (tokens: any, idx: number, options: any, env: any, self: any) => {
     const token = tokens[idx];
     const content = token.content.trim();
 
@@ -117,7 +149,7 @@ md.renderer.rules.fence = (() => {
           <div
             id="graph-mermaid-${env.genId(hashCode(content))}"
             data-graph="mermaid"
-            data-graph-definition="${escapeHtml(match?.groups?.content || '')}"
+            data-graph-definition="${mdEscapeHtml(match?.groups?.content || '')}"
           >
             <div class="peek-loader"></div>
           </div>
@@ -129,14 +161,46 @@ md.renderer.rules.fence = (() => {
   };
 })();
 
-export function render(markdown: string) {
+/**
+ * Render YAML frontmatter as a styled block (from LuisA92).
+ */
+function renderYamlFrontmatter(yamlContent: string): string {
+  try {
+    // Validate YAML is parseable
+    yaml.load(yamlContent);
+    return `<section class="yaml-metadata"><pre><code>${escapeHtml(yamlContent)}</code></pre></section>`;
+  } catch (err) {
+    console.error('YAML parsing error:', err);
+    return '';
+  }
+}
+
+/**
+ * Render markdown to HTML.
+ */
+export function render(markdown: string): string {
+  let metadataHTML = '';
+  const frontmatterRegex = /^---\n([\s\S]*?)\n---/;
+
+  // Extract and render YAML frontmatter (from LuisA92)
+  const match = markdown.match(frontmatterRegex);
+  if (match) {
+    const yamlContent = match[1];
+    metadataHTML = renderYamlFrontmatter(yamlContent);
+    // Remove frontmatter from markdown before parsing
+    markdown = markdown.slice(match[0].length).trimStart();
+  }
+
   const tokens = md.parse(markdown, {});
 
-  tokens.forEach((token) => {
+  // Add line number info for synchronized scrolling
+  tokens.forEach((token: any) => {
     if (token.map && token.level === 0) {
       token.attrSet('data-line-begin', String(token.map[0] + 1));
     }
   });
 
-  return md.renderer.render(tokens, md.options, { genId: uniqueIdGen() });
+  const contentHTML = md.renderer.render(tokens, md.options, { genId: uniqueIdGen() });
+
+  return metadataHTML + contentHTML;
 }
