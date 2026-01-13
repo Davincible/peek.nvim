@@ -6,7 +6,9 @@ local tbl_map = vim.tbl_map
 
 local module = {}
 
-local cwd = debug.getinfo(1, 'S').source:sub(2):match('(.*[/\\])')
+-- Get the plugin root directory (2 levels up from lua/peek/)
+local script_path = debug.getinfo(1, 'S').source:sub(2)
+local cwd = vim.fn.fnamemodify(script_path, ':h:h:h')
 local cmd, channel
 
 local function lentouint32(str)
