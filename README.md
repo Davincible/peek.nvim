@@ -1,30 +1,48 @@
-# peek.nvim
+# peek.nvim (Bun Edition)
 
 *Markdown preview plugin for [Neovim](https://github.com/neovim/neovim)*
 
 ![preview](media/peek.jpg)
 
-### :sparkles: Features
+> **Note**: This is an enhanced fork using [Bun](https://bun.sh) instead of Deno, with additional markdown features and improved styling.
 
-- live update
-- synchronized scrolling
-- github-style look
-- [TeX](https://github.com/KaTeX/KaTeX) math
-- [Mermaid](https://github.com/mermaid-js/mermaid) diagrams
+### Features
 
-### :battery: Requirements
+- Live update
+- Synchronized scrolling
+- GitHub-style look with improved dark theme
+- [TeX](https://github.com/KaTeX/KaTeX) math support
+- [Mermaid](https://github.com/mermaid-js/mermaid) diagrams (v11)
+- **GitHub-style alerts** (Note, Tip, Important, Warning, Caution)
+- **Fancy lists** with enhanced rendering
+- **YAML frontmatter** display
+- Native webview on macOS via [webview-bun](https://www.npmjs.com/package/webview-bun)
 
-- [Deno](https://deno.land)
+### Requirements
 
-### :electric_plug: Installation
+- [Bun](https://bun.sh) - Fast JavaScript runtime
+
+```bash
+# Install Bun (macOS/Linux)
+curl -fsSL https://bun.sh/install | bash
+
+# Or via Homebrew
+brew install oven-sh/bun/bun
+
+# Or via Nix
+nix-env -iA nixpkgs.bun
+```
+
+### Installation
 
 ##### lazy.nvim
 
 ```lua
 {
-    "toppair/peek.nvim",
+    "Davincible/peek.nvim",
+    branch = "bun-enhanced",
     event = { "VeryLazy" },
-    build = "deno task --quiet build:fast",
+    build = "bun install && bun run build",
     config = function()
         require("peek").setup()
         vim.api.nvim_create_user_command("PeekOpen", require("peek").open, {})
@@ -33,7 +51,22 @@
 },
 ```
 
-### :wrench: Configuration
+##### Local development (from dotfiles)
+
+```lua
+{
+    dir = "~/Launchpad/nvim/peek.nvim",
+    event = { "VeryLazy" },
+    build = "bun install && bun run build",
+    config = function()
+        require("peek").setup()
+        vim.api.nvim_create_user_command("PeekOpen", require("peek").open, {})
+        vim.api.nvim_create_user_command("PeekClose", require("peek").close, {})
+    end,
+},
+```
+
+### Configuration
 
 ```lua
 -- default config:
@@ -61,9 +94,10 @@ require('peek').setup({
 })
 ```
 
-### :paperclip: `app` option
+### `app` option
 
-Preview opens in a [webview](https://github.com/webview/webview_deno) window by default.
+Preview opens in a native webview window by default (using [webview-bun](https://github.com/nicholaschiasson/webview-bun) which wraps the native macOS WKWebView).
+
 You can set this option to `'browser'` (will use your default browser as previewer) or
 specify browser along with arguments:
 
@@ -73,7 +107,7 @@ specify browser along with arguments:
 
 [Chromium based browser](https://en.wikipedia.org/wiki/Chromium_(web_browser)#Browsers_based_on_Chromium) is recommended.
 
-### :bulb: Usage
+### Usage
 
 | method ||
 |-|-|
@@ -99,33 +133,93 @@ The following keybinds are active when preview window is focused:
 | g | scroll to top           |
 | G | scroll to bottom        |
 
-### :mag: Preview window
+### Markdown Features
+
+#### GitHub Alerts
+
+Use GitHub-style callout blocks:
+
+```markdown
+> [!NOTE]
+> Useful information that users should know.
+
+> [!TIP]
+> Helpful advice for doing things better.
+
+> [!IMPORTANT]
+> Key information users need to know.
+
+> [!WARNING]
+> Urgent info that needs immediate attention.
+
+> [!CAUTION]
+> Advises about risks or negative outcomes.
+```
+
+#### YAML Frontmatter
+
+YAML frontmatter is displayed as a styled block at the top of the preview:
+
+```markdown
+---
+title: My Document
+author: John Doe
+date: 2024-01-01
+---
+
+# Content starts here
+```
+
+#### Mermaid Diagrams
+
+Supports all Mermaid diagram types including `graph` keyword:
+
+````markdown
+```mermaid
+graph TD
+    A[Start] --> B{Is it?}
+    B -->|Yes| C[OK]
+    B -->|No| D[End]
+```
+````
+
+### Preview window
 
 Use your window manager to set preview window properties. Window title is `Peek preview`.
 
-**[i3wm](https://i3wm.org/) examples:**
+**macOS with AeroSpace:**
+
+```toml
+[[on-window-detected]]
+if.app-id = 'com.apple.WebKit.GPU'
+run = 'move-node-to-workspace 2'
+```
+
+**i3wm examples:**
 
 ```
 # do not focus preview window on open
 no_focus [title="^Peek preview$"]
 ```
 
-Use `i3-msg` to manipulate current layout and open preview window at desired position:
+### Changes from Original
 
-```lua
-local peek = require('peek')
+This fork includes enhancements from multiple contributors:
 
-vim.api.nvim_create_user_command('PeekOpen', function()
-  if not peek.is_open() and vim.bo[vim.api.nvim_get_current_buf()].filetype == 'markdown' then
-    vim.fn.system('i3-msg split horizontal')
-    peek.open()
-  end
-end, {})
+- **Runtime**: Deno -> Bun (faster startup, npm ecosystem)
+- **Webview**: webview_deno -> webview-bun (native macOS WKWebView)
+- **From [sazk07](https://github.com/sazk07/peek.nvim)**:
+  - vim.validate fix for Neovim 0.11+
+  - markdown-it-github-alerts plugin
+  - markdown-it-fancy-lists plugin
+  - Mermaid v11 support
+  - Updated dependencies
+- **From [LuisA92](https://github.com/LuisA92/peek.nvim)**:
+  - YAML frontmatter rendering
+  - Improved dark theme CSS
+  - Better code block styling
 
-vim.api.nvim_create_user_command('PeekClose', function()
-  if peek.is_open() then
-    peek.close()
-    vim.fn.system('i3-msg move left')
-  end
-end, {})
-```
+### Credits
+
+- Original: [toppair/peek.nvim](https://github.com/toppair/peek.nvim)
+- Enhancements: [sazk07](https://github.com/sazk07/peek.nvim), [LuisA92](https://github.com/LuisA92/peek.nvim), [TakiMoysha](https://github.com/TakiMoysha/peek.nvim)
