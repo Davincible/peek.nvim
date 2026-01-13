@@ -31,10 +31,13 @@ end
 
 function module.setup()
   local sep = vim.loop.os_uname().sysname:match('Windows') and '\\' or '/'
+  local app = config.get('app')
+  -- Only JSON encode if it's a table (array of strings), not a simple string
+  local app_arg = type(app) == 'table' and vim.json.encode(app) or tostring(app)
   local args = {
     '--logfile=' .. string.format('%s%speek.log', vim.fn.stdpath('log'), sep),
     '--theme=' .. config.get('theme'),
-    '--app=' .. vim.json.encode(config.get('app')),
+    '--app=' .. app_arg,
   }
 
   if config.get('syntax') then
