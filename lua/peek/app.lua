@@ -20,9 +20,11 @@ local function lentouint32(str)
 end
 
 local function message(chunks)
-  return concat(tbl_map(function(chunk)
-    return lentouint32(chunk) .. chunk
-  end, chunks))
+  return concat(
+    tbl_map(function(chunk)
+      return lentouint32(chunk) .. chunk
+    end, chunks)
+  )
 end
 
 function module.setup()
@@ -37,10 +39,10 @@ function module.setup()
     table.insert(args, '--syntax')
   end
 
+  -- Use bun instead of deno
   cmd = vim.list_extend({
-    'deno',
-    'task',
-    '--quiet',
+    'bun',
+    'run',
     'run',
   }, args)
 end
@@ -60,7 +62,8 @@ function module.init(on_exit)
         if content:match("assertion 'main_loops != NULL' failed") then
           return
         end
-        vim.api.nvim_notify('Peek error: ' .. content, vim.log.levels.ERROR, {})
+        -- Use vim.notify for better notification handling
+        vim.notify(content, vim.log.levels.ERROR, { title = 'Peek' })
       end
     end,
     on_exit = function()
