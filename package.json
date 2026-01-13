@@ -26,15 +26,13 @@
     "markdown-it-texmath": "^1.0.0",
     "morphdom": "^2.7.7",
     "open": "^10.1.0",
-    "webview-bun": "^2.4.0",
-    "ws": "^8.18.0"
+    "webview-bun": "^2.4.0"
   },
   "devDependencies": {
     "@types/bun": "latest",
     "@types/js-yaml": "^4.0.9",
     "@types/katex": "^0.16.7",
     "@types/markdown-it": "^14.1.2",
-    "@types/ws": "^8.5.13",
     "esbuild": "^0.24.2"
   },
   "peerDependencies": {

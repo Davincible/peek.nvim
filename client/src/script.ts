@@ -9,6 +9,7 @@ addEventListener('DOMContentLoaded', () => {
   const markdownBody = document.getElementById('peek-markdown-body') as HTMLDivElement;
   const base = document.getElementById('peek-base') as HTMLBaseElement;
   const peek = getInjectConfig();
+  
   let source: { lcount: number } | undefined;
   let blocks: HTMLElement[][] | undefined;
   let scroll: { line: number } | undefined;
@@ -105,33 +106,45 @@ addEventListener('DOMContentLoaded', () => {
     );
   };
 
-  const decoder = new TextDecoder();
-  const socket = new WebSocket(`ws://${peek.serverUrl}/`);
+  const wsUrl = `ws://${peek.serverUrl}/`;
+  
+  let socket: WebSocket;
+  try {
+    socket = new WebSocket(wsUrl);
+  } catch (e) {
+    console.error('[peek] Failed to create WebSocket:', e);
+    return;
+  }
 
-  socket.binaryType = 'arraybuffer';
+  socket.onerror = (error) => {
+    console.error('[peek] WebSocket error:', error);
+  };
 
   socket.onclose = (event) => {
     if (!event.wasClean) {
-      close();
-      location.reload();
+      setTimeout(() => {
+        location.reload();
+      }, 2000);
     }
   };
 
   socket.onmessage = (event) => {
-    const data = JSON.parse(decoder.decode(event.data));
+    try {
+      const data = JSON.parse(event.data);
 
-    switch (data.action) {
-      case 'show':
-        onPreview(data);
-        break;
-      case 'scroll':
-        onScroll(data);
-        break;
-      case 'base':
-        base.href = data.base;
-        break;
-      default:
-        break;
+      switch (data.action) {
+        case 'show':
+          onPreview(data);
+          break;
+        case 'scroll':
+          onScroll(data);
+          break;
+        case 'base':
+          base.href = data.base;
+          break;
+      }
+    } catch (e) {
+      console.error('[peek] Error processing message:', e);
     }
   };
 
