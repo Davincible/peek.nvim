@@ -106,11 +106,14 @@ async function init(socket: WebSocket) {
 
 /**
  * Serve static files from public directory.
+ * Note: After bundling, main.bundle.js runs from the public/ directory,
+ * so __dirname IS the public directory.
  */
 function serveFile(url: string, res: ServerResponse): void {
   const pathname = new URL(url, 'http://localhost').pathname;
   const path = pathname.replace(/^\/+/, '') || 'index.html';
-  const publicDir = join(__dirname, '..', '..', 'public');
+  // __dirname is public/ since that's where main.bundle.js lives
+  const publicDir = __dirname;
   const filePath = join(publicDir, path);
 
   if (existsSync(filePath)) {
@@ -157,8 +160,8 @@ function serveFile(url: string, res: ServerResponse): void {
         logger.info(`listening on ${serverUrl}`);
 
         // Spawn webview process using bun
-        const publicDir = join(__dirname, '..', '..', 'public');
-        const webviewScript = join(publicDir, 'webview.bundle.js');
+        // __dirname is public/ since that's where main.bundle.js lives
+        const webviewScript = join(__dirname, 'webview.bundle.js');
 
         const webview = spawn(
           'bun',
@@ -170,7 +173,7 @@ function serveFile(url: string, res: ServerResponse): void {
             `--serverUrl=${serverUrl}`,
           ],
           {
-            cwd: publicDir,
+            cwd: __dirname,
             stdio: 'inherit',
           },
         );
