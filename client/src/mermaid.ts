@@ -1,9 +1,12 @@
-import Mermaid from 'https://cdn.skypack.dev/@types/mermaid?dts';
-import { getInjectConfig } from './util.ts';
+import { getInjectConfig } from './util.js';
 
-declare const mermaid: typeof Mermaid;
+// Mermaid is loaded as a global from the HTML script tag
+declare const mermaid: {
+  initialize: (config: object) => void;
+  render: (id: string, definition: string, container: Element) => Promise<{ svg: string }>;
+};
 
-function init() {
+function init(): void {
   const peek = getInjectConfig();
 
   mermaid.initialize({
@@ -15,10 +18,12 @@ function init() {
   });
 }
 
-async function render(id: string, definition: string, container: Element) {
+async function render(id: string, definition: string, container: Element): Promise<string | undefined> {
   try {
     return (await mermaid.render(id, definition, container)).svg;
-  } catch { /**/ }
+  } catch {
+    // Silently fail for invalid mermaid diagrams
+  }
 }
 
 export default { init, render };

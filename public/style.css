@@ -1,19 +1,26 @@
-html {
-  background: #333;
+/* Base styling with improved dark theme (from LuisA92) */
+html,
+body {
+  background-color: #1a1b26;
 }
+
 body::-webkit-scrollbar {
   width: 4px;
 }
+
 body::-webkit-scrollbar-track {
-  background: #333;
+  background: #1a1b26;
 }
+
 body::-webkit-scrollbar-thumb {
   background-color: #555;
 }
+
 .peek-body {
   margin: 0;
   padding: 0;
 }
+
 .markdown-body {
   box-sizing: border-box;
   min-width: 200px;
@@ -22,12 +29,16 @@ body::-webkit-scrollbar-thumb {
   padding: 45px;
   min-height: 100vh;
   overflow-x: hidden;
+  background-color: transparent;
 }
+
 @media (max-width: 767px) {
   .markdown-body {
     padding: 15px 15px 30px 15px;
   }
 }
+
+/* Loading animation */
 @keyframes pulse {
   from {
     scale: 0;
@@ -36,6 +47,7 @@ body::-webkit-scrollbar-thumb {
     scale: 1;
   }
 }
+
 .peek-loader {
   position: absolute;
   display: flex;
@@ -45,18 +57,22 @@ body::-webkit-scrollbar-thumb {
   justify-content: space-between;
   translate: -50% -50%;
 }
+
 .peek-loader::before,
 .peek-loader::after {
   content: '';
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background-color: blue;
+  background-color: #7aa2f7;
   animation: 0.5s linear infinite alternate pulse;
 }
+
 .peek-loader::after {
   animation-direction: alternate-reverse;
 }
+
+/* Mermaid diagram containers */
 .peek-mermaid-container {
   margin-top: 0;
   margin-bottom: 16px;
@@ -74,16 +90,20 @@ body::-webkit-scrollbar-thumb {
     Liberation Mono,
     monospace;
   word-wrap: normal;
-  background-color: var(--color-canvas-subtle);
+  background-color: transparent !important;
 }
+
 .peek-mermaid-container:has(svg) {
   height: auto !important;
 }
+
 div[data-graph='mermaid']:has(> .peek-loader) {
   position: relative;
   height: 100%;
   min-height: 50px;
 }
+
+/* Zoom label */
 #peek-zoom-label {
   position: fixed;
   top: 30px;
@@ -99,6 +119,8 @@ div[data-graph='mermaid']:has(> .peek-loader) {
   font-weight: 500;
   z-index: 9999;
 }
+
+/* Highlight.js syntax highlighting */
 .hljs-doctag,
 .hljs-keyword,
 .hljs-meta .hljs-keyword,
@@ -108,12 +130,14 @@ div[data-graph='mermaid']:has(> .peek-loader) {
 .hljs-variable.language_ {
   color: var(--color-prettylights-syntax-keyword);
 }
+
 .hljs-title,
 .hljs-title.class_,
 .hljs-title.class_.inherited__,
 .hljs-title.function_ {
   color: var(--color-prettylights-syntax-constant);
 }
+
 .hljs-attr,
 .hljs-attribute,
 .hljs-literal,
@@ -126,53 +150,219 @@ div[data-graph='mermaid']:has(> .peek-loader) {
 .hljs-variable {
   color: var(--color-prettylights-syntax-constant);
 }
+
 .hljs-meta .hljs-string,
 .hljs-string {
   color: var(--color-prettylights-syntax-string);
 }
+
 .hljs-regexp {
   color: var(--color-prettylights-syntax-string-regexp);
 }
+
 .hljs-symbol {
   color: var(--color-prettylights-syntax-constant);
 }
+
 .hljs-built_in {
   color: var(--color-prettylights-syntax-entity);
 }
-.hljs-code,
+
+/* Highlight.js base - improved dark background (from LuisA92) */
+.hljs,
+.hljs-code {
+  background-color: #0d1117 !important;
+  color: #c9d1d9;
+}
+
 .hljs-comment,
 .hljs-formula {
   color: var(--color-prettylights-syntax-comment);
 }
+
 .hljs-name,
 .hljs-quote,
 .hljs-selector-pseudo,
 .hljs-selector-tag {
   color: var(--color-prettylights-syntax-entity-tag);
 }
+
 .hljs-subst {
   color: var(--color-prettylights-syntax-markup-changed-text);
 }
+
 .hljs-section {
   color: var(--color-prettylights-syntax-markup-bold);
   font-weight: 700;
 }
+
 .hljs-bullet {
   color: var(--color-prettylights-syntax-markup-list);
 }
+
 .hljs-emphasis {
   color: var(--color-prettylights-syntax-markup-italic);
   font-style: italic;
 }
+
 .hljs-strong {
   color: var(--color-prettylights-syntax-markup-bold);
   font-weight: 700;
 }
+
 .hljs-addition {
   color: var(--color-prettylights-syntax-markup-inserted-text);
   background-color: var(--color-prettylights-syntax-markup-inserted-bg);
 }
+
 .hljs-deletion {
   color: var(--color-prettylights-syntax-markup-deleted-text);
   background-color: var(--color-prettylights-syntax-markup-deleted-bg);
+}
+
+/* Enhanced code block styling (from LuisA92) */
+code {
+  background-color: #0d1117 !important;
+  color: #c9d1d9;
+  padding: 2px 4px;
+  border-radius: 3px;
+  font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, monospace;
+}
+
+pre {
+  background-color: #0d1117 !important;
+  border-radius: 6px;
+  padding: 0.75em 1em;
+  overflow-x: auto;
+  margin: 1em 0;
+}
+
+pre code {
+  background-color: #0d1117 !important;
+  color: #c9d1d9;
+  font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  display: block;
+  padding: 0;
+}
+
+/* Language-specific code blocks */
+pre[class*='language-'],
+pre[class*='lang-'],
+code[class*='language-'],
+code[class*='lang-'] {
+  background-color: #0d1117 !important;
+}
+
+/* Inline code within paragraphs */
+p code,
+li code,
+td code,
+th code {
+  background-color: #0d1117 !important;
+  color: #c9d1d9;
+  padding: 2px 4px;
+  border-radius: 3px;
+}
+
+/* YAML Metadata Styling (from LuisA92) */
+.yaml-metadata {
+  margin: 1em 0;
+  padding: 0.75em 1em;
+  background-color: rgba(255, 255, 255, 0.04) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+  font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #c9d1d9;
+  white-space: pre;
+}
+
+.yaml-metadata pre {
+  margin: 0;
+  padding: 0;
+  background-color: transparent !important;
+  border: none !important;
+}
+
+.yaml-metadata code {
+  color: inherit;
+  padding: 0;
+  display: block;
+  background-color: transparent !important;
+  border: none !important;
+}
+
+/* GitHub Alerts styling (for markdown-it-github-alerts plugin) */
+.markdown-alert {
+  padding: 0.5rem 1rem;
+  margin-bottom: 16px;
+  border-left: 4px solid;
+  border-radius: 6px;
+}
+
+.markdown-alert-note {
+  border-left-color: #2f81f7;
+  background-color: rgba(47, 129, 247, 0.1);
+}
+
+.markdown-alert-tip {
+  border-left-color: #3fb950;
+  background-color: rgba(63, 185, 80, 0.1);
+}
+
+.markdown-alert-important {
+  border-left-color: #a371f7;
+  background-color: rgba(163, 113, 247, 0.1);
+}
+
+.markdown-alert-warning {
+  border-left-color: #d29922;
+  background-color: rgba(210, 153, 34, 0.1);
+}
+
+.markdown-alert-caution {
+  border-left-color: #f85149;
+  background-color: rgba(248, 81, 73, 0.1);
+}
+
+.markdown-alert-title {
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.markdown-alert-title svg {
+  margin-right: 8px;
+}
+
+/* Light theme overrides */
+[data-theme='light'] {
+  background-color: #ffffff;
+}
+
+[data-theme='light'] body::-webkit-scrollbar-track {
+  background: #f6f8fa;
+}
+
+[data-theme='light'] code,
+[data-theme='light'] pre,
+[data-theme='light'] pre code {
+  background-color: #f6f8fa !important;
+  color: #24292f;
+}
+
+[data-theme='light'] .yaml-metadata {
+  background-color: rgba(0, 0, 0, 0.04) !important;
+  border-color: rgba(0, 0, 0, 0.1);
+  color: #24292f;
+}
+
+[data-theme='light'] .hljs,
+[data-theme='light'] .hljs-code {
+  background-color: #f6f8fa !important;
+  color: #24292f;
 }

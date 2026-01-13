@@ -1,11 +1,8 @@
-import { debounce, findLast, getInjectConfig } from './util.ts';
-import { slidingWindows } from 'https://deno.land/std@0.217.0/collections/sliding_windows.ts';
-// @deno-types="https://raw.githubusercontent.com/patrick-steele-idem/morphdom/master/index.d.ts"
-import morphdom from 'https://esm.sh/morphdom@2.7.2?no-dts';
-import mermaid from './mermaid.ts';
+import { debounce, findLast, getInjectConfig, slidingWindows } from './util.js';
+import morphdom from 'morphdom';
+import mermaid from './mermaid.js';
 
 const window = globalThis;
-// const _log = Reflect.get(window, '_log');
 
 addEventListener('DOMContentLoaded', () => {
   const body = document.body;
@@ -43,11 +40,10 @@ addEventListener('DOMContentLoaded', () => {
       markdownBody.style.setProperty('font-size', `${this.level}%`);
       if (silent) return;
       this.zoomLabel.textContent = `${this.level}%`;
-      this.zoomLabel.animate([
-        { opacity: 1 },
-        { opacity: 1, offset: 0.75 },
-        { opacity: 0 },
-      ], { duration: 1000 });
+      this.zoomLabel.animate(
+        [{ opacity: 1 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }],
+        { duration: 1000 },
+      );
     },
   };
 
@@ -61,22 +57,22 @@ addEventListener('DOMContentLoaded', () => {
       '0': zoom.reset.bind(zoom),
     };
     const plain: Record<string, () => void> = {
-      'j': () => {
+      j: () => {
         window.scrollBy({ top: 50 });
       },
-      'k': () => {
+      k: () => {
         window.scrollBy({ top: -50 });
       },
-      'd': () => {
+      d: () => {
         window.scrollBy({ top: window.innerHeight / 2 });
       },
-      'u': () => {
+      u: () => {
         window.scrollBy({ top: -window.innerHeight / 2 });
       },
-      'g': () => {
+      g: () => {
         window.scrollTo({ top: 0 });
       },
-      'G': () => {
+      G: () => {
         window.scrollTo({ top: document.body.scrollHeight });
       },
     };
@@ -203,10 +199,11 @@ addEventListener('DOMContentLoaded', () => {
     };
 
     const mutationObserver = new MutationObserver(() => {
-      blocks = slidingWindows(Array.from(document.querySelectorAll('[data-line-begin]')), 2, {
-        step: 1,
-        partial: true,
-      });
+      blocks = slidingWindows(
+        Array.from(document.querySelectorAll('[data-line-begin]')) as HTMLElement[],
+        2,
+        { step: 1, partial: true },
+      );
     });
 
     const resizeObserver = new ResizeObserver(() => {

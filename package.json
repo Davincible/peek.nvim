@@ -24,6 +24,7 @@
     "markdown-it-github-alerts": "^0.3.0",
     "markdown-it-task-lists": "^2.1.1",
     "markdown-it-texmath": "^1.0.0",
+    "morphdom": "^2.7.7",
     "open": "^10.1.0",
     "webview-bun": "^2.4.0",
     "ws": "^8.18.0"
